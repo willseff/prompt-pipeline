@@ -10,14 +10,23 @@ class PostgresMasterScheduler(threading.Thread):
         super().__init__()
         self._input_queue = input_queue
 
-        self.start()
+        PG_USER = os.environ.get("PG_USER") or "williamli"
+        PG_PW = os.environ.get("PG_PW") or ""
+        PG_HOST = os.environ.get("PG_HOST") or "localhost"
+        PG_DB = os.environ.get("PG_DB") or "postgres"
+
+        self._engine = create_engine(
+            f"postgresql://{PG_USER}:{PG_PW}@{PG_HOST}/{PG_DB}"
+        )
 
     def run(self):
         while True:
             try:
                 val = self._input_queue.get(timeout=10)  # if no value in 10 seconds
                 prompt, response, response_time = val
-                postgresWorker = PostgresWorker(prompt, response, response_time)
+                postgresWorker = PostgresWorker(
+                    self._engine, prompt, response, response_time
+                )
                 postgresWorker.insert_into_db()
             except Empty:
                 print("Timeout reached in postgres, scheduler stopping")
@@ -25,19 +34,11 @@ class PostgresMasterScheduler(threading.Thread):
 
 
 class PostgresWorker:
-    def __init__(self, prompt, response, response_time):
+    def __init__(self, engine, prompt, response, response_time):
+        self._engine = engine
         self._prompt = prompt
         self._response = response
         self._response_time = response_time
-
-        self._PG_USER = os.environ.get("PG_USER") or "williamli"
-        self._PG_PW = os.environ.get("PG_PW") or ""
-        self._PG_HOST = os.environ.get("PG_HOST") or "localhost"
-        self._PG_DB = os.environ.get("PG_DB") or "postgres"
-
-        self._engine = create_engine(
-            f"postgresql://{self._PG_USER}:{self._PG_PW}@{self._PG_HOST}/{self._PG_DB}"
-        )
 
     def _create_insert_query(self):
         SQL = """INSERT INTO prompts (prompt, response, response_time) VALUES (:prompt, :response, :response_time)"""

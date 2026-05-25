@@ -1,7 +1,7 @@
 import yaml
 import importlib
 
-from multiprocessing import Queue
+from queue import Queue
 
 
 class YamlPipelineExecutor:
@@ -48,6 +48,11 @@ class YamlPipelineExecutor:
                     f"Initialized worker {worker_name} instance {i + 1}/{number_instances}"
                 )
 
+    def _start_workers(self):
+        for worker_name in self._workers:
+            for worker_thread in self._workers[worker_name]:
+                worker_thread.start()
+
     def _join_workers(self):
         for worker_name in self._workers:
             for worker_thread in self._workers[worker_name]:
@@ -57,6 +62,7 @@ class YamlPipelineExecutor:
         self._load_pipeline()
         self._initialize_queues()
         self._initialize_workers()
+        self._start_workers()
         self._join_workers()
 
 

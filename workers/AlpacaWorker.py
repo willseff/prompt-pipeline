@@ -19,8 +19,6 @@ class AlpacaProducer(threading.Thread):
         self._instructions = df["instruction"].tolist()
         print(f"AlpacaProducer loaded {len(self._instructions)} instructions")
 
-        self.start()
-
     def run(self):
         for instruction in self._instructions:
             for q in self._output_queues:

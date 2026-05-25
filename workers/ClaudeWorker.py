@@ -32,7 +32,6 @@ class ClaudeScheduler(threading.Thread):
         self._input_queue = input_queue
         self._output_queues = output_queues
         self._client = FakeClaudeClient()
-        self.start()
 
     def run(self):
         while True:
