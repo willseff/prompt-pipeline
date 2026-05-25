@@ -16,7 +16,7 @@ class JsonLinesScheduler(threading.Thread):
             try:
                 prompt, response, response_time = self._input_queue.get(timeout=10)
             except Empty:
-                print("Timeout reached in JsonLines, scheduler stopping")
+                print("timeout reached in JsonLines, scheduler stopping")
                 break
             line = (
                 json.dumps(
