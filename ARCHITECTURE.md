@@ -39,6 +39,10 @@ flowchart LR
     Jsonl --> JLF
 ```
 
+Legend: **rectangles** are worker threads, **rounded rectangles** are
+`queue.Queue`s, and **cylinders** are external data sources and sinks
+(HuggingFace, Postgres, the JSONL file).
+
 ## What each worker does
 
 - **AlpacaProducer** — downloads the `yahma/alpaca-cleaned` dataset from
