@@ -3,7 +3,14 @@
 The pipeline is defined declaratively in
 [`pipelines/alpaca_claude_pipeline.yaml`](pipelines/alpaca_claude_pipeline.yaml)
 and executed by `YamlPipelineExecutor` in `yaml_reader.py`. Workers are
-Python threads that communicate through shared `multiprocessing.Queue`s.
+Python threads that communicate through shared `queue.Queue`s.
+
+## Tread-pool + queue pattern
+
+Each stage is implemented as **N long-lived worker threads** that loop on
+`queue.get(timeout=10)`. The producer emits items onto a queue, consumer
+threads pull from it. Concurrency at each stage is bounded by the worker
+count, not by spawning a thread per item.
 
 ```mermaid
 flowchart LR
@@ -32,14 +39,30 @@ flowchart LR
     Jsonl --> JLF
 ```
 
-- **Rounded rectangles** are queues (`multiprocessing.Queue`).
-- **Plain rectangles** are worker classes; `×N` is the `instances:` count
-  from the YAML.
-- **Cylinders** are external systems (data source / sinks).
-- A worker with multiple outgoing queues (`ClaudeScheduler`) **fans out** —
-  every record is put on *all* of its `output_queues`.
-- Workers shut down automatically after their input queue has been idle for
-  10 seconds.
+## What each worker does
+
+- **AlpacaProducer** — downloads the `yahma/alpaca-cleaned` dataset from
+  HuggingFace, keeps the first `NUM_PROMPTS` rows, and pushes each
+  `instruction` string onto `PromptQueue`.
+- **ClaudeScheduler** — pulls a prompt off `PromptQueue`, calls the
+  (fake) Claude client with recursive exponential backoff on transient
+  `503` errors and pushes the resulting `(prompt, response, response_time)` tuple out to both
+  `PostgresUploading` and `JsonLinesUploading`.
+- **PostgresMasterScheduler** — pulls a tuple off `PostgresUploading`
+  and hands it to a short-lived `PostgresWorker` that opens a SQLAlchemy
+  connection and `INSERT`s a row into the `prompts` table.
+- **JsonLinesScheduler** — pulls a tuple off `JsonLinesUploading`,
+  serializes it as one JSON object, and appends a single line to
+  `JSONL_OUTPUT` (default `output/prompts.jsonl`).
+
+Note: the Claude worker is mainly I/O-bound so it doesn't really benefit from a thread pool. The
+same concurrency could be achieved with an async client in a single
+thread. It's threaded here anyway for consistency with the rest of the
+pipeline, and you can imagine that a real version of this stage might
+also do some CPU-bound work (local pre/post-processing, tokenization)
+where running multiple workers improve performance.
+
+Beneift of pool+queue model gives this pipeline specifically:
 
 ## Why these instance counts
 
