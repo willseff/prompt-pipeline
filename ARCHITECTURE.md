@@ -32,8 +32,6 @@ flowchart LR
     Jsonl --> JLF
 ```
 
-## How to read it
-
 - **Rounded rectangles** are queues (`multiprocessing.Queue`).
 - **Plain rectangles** are worker classes; `×N` is the `instances:` count
   from the YAML.
